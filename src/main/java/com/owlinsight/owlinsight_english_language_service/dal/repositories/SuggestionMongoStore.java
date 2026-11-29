@@ -8,7 +8,6 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 @Repository
 public class SuggestionMongoStore implements SuggestionStore {
@@ -20,32 +19,18 @@ public class SuggestionMongoStore implements SuggestionStore {
 
     @Override
     public Suggestion save(Suggestion suggestion) {
-        return toModel(repository.save(toDocument(suggestion)));
+        return repository.save(SuggestionRepository.from(suggestion)).toModel();
     }
 
     @Override
     public Optional<Suggestion> findById(String id) {
-        return repository.findById(id).map(this::toModel);
+        return repository.findById(id).map(SuggestionRepository::toModel);
     }
 
     @Override
     public List<Suggestion> findAll() {
-        return repository.findAll().stream().map(this::toModel).toList();
-    }
-
-    private SuggestionRepository toDocument(Suggestion model) {
-        return new SuggestionRepository(
-                model.getSuggestionId() == null ? null : model.getSuggestionId().toString(),
-                model.getIssueType(), model.getSeverity(), model.getStartOffset(),
-                model.getEndOffset(), model.getSuggestedText(), model.getExplanation(),
-                model.getUserAction(), model.getCreatedAt());
-    }
-
-    private Suggestion toModel(SuggestionRepository document) {
-        return new Suggestion(
-                document.getSuggestionId() == null ? null : UUID.fromString(document.getSuggestionId()),
-                document.getIssueType(), document.getSeverity(), document.getStartOffset(),
-                document.getEndOffset(), document.getSuggestedText(), document.getExplanation(),
-                document.getUserAction(), document.getCreatedAt());
+        return repository.findAll().stream()
+                .map(SuggestionRepository::toModel)
+                .toList();
     }
 }

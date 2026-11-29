@@ -9,8 +9,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 @Data
-@NoArgsConstructor
 @AllArgsConstructor
+@NoArgsConstructor
 public class GrammarDocument {
     private UUID id;
     private String authors;

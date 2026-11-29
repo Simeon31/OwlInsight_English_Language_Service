@@ -30,6 +30,8 @@ public class SuggestionController {
 
     @GetMapping
     public List<SuggestionResponse> findAll() {
-        return service.findAll().stream().map(SuggestionResponse::from).toList();
+        return service.findAll().stream()
+                .map(SuggestionResponse::from)
+                .toList();
     }
 }

@@ -1,4 +1,9 @@
+server:
+  port: ${SERVER_PORT:8081}
+
 spring:
+  config:
+    import: optional:file:.env[.properties]
   application:
     name: OwlInsight_English_Language_Service
   mongodb:
@@ -8,11 +13,27 @@ spring:
 embedding-model:
   model-name: qwen3-embedding:4b
 
+ocr:
+  tesseract-command: ${TESSERACT_COMMAND:tesseract}
+
 ollama:
   base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
+
+rag:
+  ingest-on-startup: ${RAG_INGEST_ON_STARTUP:false}
 
 mongodb:
   uri: ${MONGODB_URI}
   database: ${MONGODB_DATABASE:owlinsight}
   collection: ${MONGODB_COLLECTION:documents}
   vector-index: ${MONGODB_VECTOR_INDEX:vector_index}
+  # Create the Atlas vector search index on startup
+  create-index: ${MONGODB_CREATE_INDEX:true}
+  #  (qwen3-embedding:4b -> 2560).
+  embedding-dimension: ${MONGODB_EMBEDDING_DIMENSION:2560}
+
+springdoc:
+  swagger-ui:
+    path: "/swagger-ui.html"
+springdoc.api-docs:
+  path: "/api-docs"
