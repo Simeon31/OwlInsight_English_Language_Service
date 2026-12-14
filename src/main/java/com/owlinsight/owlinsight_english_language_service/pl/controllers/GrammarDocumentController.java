@@ -21,9 +21,8 @@ public class GrammarDocumentController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public GrammarDocumentResponse save(@RequestBody GrammarDocumentRequest request) {
-        GrammarDocument document = new GrammarDocument(
-                null, request.authors(), request.title(), request.content(),
-                request.standardForm(), request.documentType(), null);
+        GrammarDocument document = GrammarDocument.create(request.authors(), request.title(), request.content(),
+                request.standardForm(), request.documentType());
         return GrammarDocumentResponse.from(service.save(document));
     }
 

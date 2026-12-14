@@ -1,0 +1,195 @@
+{
+  "info": {
+    "name": "OwlInsight English Language Service - Recommendations",
+    "description": "Analyse English text against the RAG-ingested grammar book and accept or reject each suggestion.\n\nAnalyses run in the background. Run the requests top to bottom: 'Submit text' stores the analysisId; repeat 'Get analysis' until its status is COMPLETED, which stores the first suggestionId.\n\nX-User-Id stands in for the identity the API gateway forwards after authentication.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8081" },
+    { "key": "userId", "value": "user-1" },
+    { "key": "analysisId", "value": "" },
+    { "key": "suggestionId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Submit text",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('202 Accepted', () => pm.response.to.have.status(202));",
+              "const body = pm.response.json();",
+              "pm.test('has Location header', () => pm.expect(pm.response.headers.get('Location')).to.include(body.analysisId));",
+              "pm.test('is queued', () => pm.expect(body.status).to.eql('QUEUED'));",
+              "pm.collectionVariables.set('analysisId', body.analysisId);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "X-User-Id", "value": "{{userId}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Yesterday she go to the libary and borrowed three book. However the books was very interesting.\"\n}"
+        },
+        "url": "{{baseUrl}}/api/analyses",
+        "description": "Returns at once; the analysis takes tens of seconds with a local model."
+      }
+    },
+    {
+      "name": "List past analyses",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.test('200 OK', () => pm.response.to.have.status(200));"]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "X-User-Id", "value": "{{userId}}" }],
+        "url": "{{baseUrl}}/api/analyses?page=0&size=20"
+      }
+    },
+    {
+      "name": "Get analysis",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('offsets match originalText', () => body.suggestions.forEach(s => pm.expect(body.originalText.substring(s.startOffset, s.endOffset)).to.eql(s.originalText)));",
+              "if (body.suggestions.length > 0) { pm.collectionVariables.set('suggestionId', body.suggestions[0].suggestionId); }"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "X-User-Id", "value": "{{userId}}" }],
+        "url": "{{baseUrl}}/api/analyses/{{analysisId}}"
+      }
+    },
+    {
+      "name": "Re-run a failed analysis",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "X-User-Id", "value": "{{userId}}" }],
+        "url": "{{baseUrl}}/api/analyses/{{analysisId}}/rerun",
+        "description": "Only for FAILED analyses; otherwise 409."
+      }
+    },
+    {
+      "name": "Accept suggestion",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "const s = body.suggestions.find(x => x.suggestionId === pm.collectionVariables.get('suggestionId'));",
+              "pm.test('suggestion is ACCEPTED', () => pm.expect(s.userAction).to.eql('ACCEPTED'));",
+              "pm.test('correctedText contains the fix', () => pm.expect(body.correctedText).to.include(s.suggestedText));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "X-User-Id", "value": "{{userId}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"userAction\": \"ACCEPTED\"\n}" },
+        "url": "{{baseUrl}}/api/analyses/{{analysisId}}/suggestions/{{suggestionId}}"
+      }
+    },
+    {
+      "name": "Reject suggestion",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "X-User-Id", "value": "{{userId}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"userAction\": \"REJECTED\"\n}" },
+        "url": "{{baseUrl}}/api/analyses/{{analysisId}}/suggestions/{{suggestionId}}"
+      }
+    },
+    {
+      "name": "Undo decision (back to PENDING)",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "X-User-Id", "value": "{{userId}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\n  \"userAction\": \"PENDING\"\n}" },
+        "url": "{{baseUrl}}/api/analyses/{{analysisId}}/suggestions/{{suggestionId}}"
+      }
+    },
+    {
+      "name": "Errors",
+      "item": [
+        {
+          "name": "Other user cannot read (404)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('404', () => pm.response.to.have.status(404));"] } }],
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "X-User-Id", "value": "someone-else" }],
+            "url": "{{baseUrl}}/api/analyses/{{analysisId}}"
+          }
+        },
+        {
+          "name": "Missing X-User-Id (400)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('400', () => pm.response.to.have.status(400));"] } }],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"text\": \"Hello\"\n}" },
+            "url": "{{baseUrl}}/api/analyses"
+          }
+        },
+        {
+          "name": "Blank text (400)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('400 with field error', () => { pm.response.to.have.status(400); pm.expect(pm.response.json().errors.text).to.exist; });"] } }],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "X-User-Id", "value": "{{userId}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"text\": \"\"\n}" },
+            "url": "{{baseUrl}}/api/analyses"
+          }
+        },
+        {
+          "name": "Invalid userAction (400)",
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('400', () => pm.response.to.have.status(400));"] } }],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "X-User-Id", "value": "{{userId}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"userAction\": \"MAYBE\"\n}" },
+            "url": "{{baseUrl}}/api/analyses/{{analysisId}}/suggestions/{{suggestionId}}"
+          }
+        }
+      ]
+    }
+  ]
+}

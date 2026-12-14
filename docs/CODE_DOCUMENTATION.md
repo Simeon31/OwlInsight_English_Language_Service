@@ -221,6 +221,18 @@ Available endpoint shapes:
 | `GET` | `/api/grammar-documents` | Retrieve all documents |
 | `POST` | `/api/suggestions` | Store a grammar suggestion |
 | `GET` | `/api/suggestions` | Retrieve all suggestions |
+| `POST` | `/api/analyses` | Submit a text; returns 202 and runs the analysis in the background |
+| `GET` | `/api/analyses/{id}` | Retrieve one analysis; poll until `status` is `COMPLETED` or `FAILED` |
+| `POST` | `/api/analyses/{id}/rerun` | Queue a `FAILED` analysis again |
+| `GET` | `/api/analyses?page=0&size=20` | List the user's past analyses, newest first (`X-User-Id` header, `size` up to 100) |
+
+**Background analyses.** A review calls the language model twice and takes tens of seconds,
+so no HTTP request waits for it. `POST /api/analyses` stores the text with status `QUEUED`
+and returns at once; `AnalysisProcessor` reviews it on a small thread pool
+(`ANALYSIS_WORKER_THREADS`, `ANALYSIS_QUEUE_CAPACITY`) and moves it through `PROCESSING` to
+`COMPLETED` or `FAILED`. A failed analysis has a `failureReason` and can be re-run. The queue
+is in memory: analyses interrupted by a restart are marked `FAILED` on the next startup, which
+assumes a single running instance. The Java service works the same way.
 
 DTOs are used at the HTTP boundary so API payloads do not expose persistence
 documents directly.
@@ -244,6 +256,13 @@ public class GrammarDocumentMongoStore
 
 This separation keeps MongoDB-specific repository types inside the data-access
 layer and makes business services easier to test.
+
+**Audit log.** Every submitted, completed, failed or re-run analysis and every decision (accept, reject, undo) adds an
+`audit_event` document with the user, analysis, suggestion, old and new value, model,
+prompt version and time. The stores insert it in the same MongoDB transaction as the
+change, and `AuditEventMongoRepository` only offers `insert`, so the application never
+changes an event. Transactions need a replica set, which Atlas always is. The Java
+service stores the same fields. A failed analysis' event has the reason in `detail`.
 
 ### 8. Containerized local dependencies and integration tests
 

@@ -66,3 +66,6 @@ compose.override.yml
 
 ### Node ###
 node_modules/
+
+### RAG OCR cache (extracted grammar book text) ###
+.rag-cache/

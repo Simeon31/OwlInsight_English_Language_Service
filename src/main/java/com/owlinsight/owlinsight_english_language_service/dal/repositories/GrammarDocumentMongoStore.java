@@ -36,14 +36,14 @@ public class GrammarDocumentMongoStore implements GrammarDocumentStore {
 
     private GrammarDocumentRepository toDocument(GrammarDocument model) {
         return new GrammarDocumentRepository(
-                model.getId() == null ? null : model.getId().toString(),
+                model.getId().toString(),
                 model.getAuthors(), model.getTitle(), model.getContent(),
                 model.getStandardForm(), model.getDocumentType(), model.getAnalyzedAt());
     }
 
     private GrammarDocument toModel(GrammarDocumentRepository document) {
-        return new GrammarDocument(
-                document.getId() == null ? null : UUID.fromString(document.getId()),
+        return GrammarDocument.restore(
+                UUID.fromString(document.getId()),
                 document.getAuthors(), document.getTitle(), document.getContent(),
                 document.getStandardForm(), document.getDocumentType(), document.getAnalyzedAt());
     }

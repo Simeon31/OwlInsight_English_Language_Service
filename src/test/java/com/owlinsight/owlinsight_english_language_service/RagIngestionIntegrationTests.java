@@ -1,6 +1,7 @@
 package com.owlinsight.owlinsight_english_language_service;
 
 import com.mongodb.client.MongoClient;
+import com.owlinsight.owlinsight_english_language_service.bll.interfaces.KnowledgeBase;
 import com.owlinsight.owlinsight_english_language_service.bll.services.RagService;
 import com.owlinsight.owlinsight_english_language_service.config.RagConfig;
 import com.owlinsight.owlinsight_english_language_service.infrastructure.rag.LangChainKnowledgeBase;
@@ -69,15 +70,35 @@ class RagIngestionIntegrationTests {
 
     @BeforeEach
     void cleanEmbeddingCollection() {
-        mongoClient.getDatabase(DATABASE).getCollection(COLLECTION).drop();
+        // deleteMany rather than drop, so the vector index created at startup survives
+        mongoClient.getDatabase(DATABASE).getCollection(COLLECTION).deleteMany(new org.bson.Document());
+        mongoClient.getDatabase(DATABASE).getCollection("rag_ingestions").deleteMany(new org.bson.Document());
+    }
+
+    private long segmentCount() {
+        return mongoClient.getDatabase(DATABASE).getCollection(COLLECTION).countDocuments();
     }
 
     @Test
-    void ingestsGrammarReferenceIntoMongoEmbeddingStore() throws Exception {
-        ragService.ingest();
+    void ingestsGrammarReferenceOnceAndSkipsRepeatedRuns() throws Exception {
+        KnowledgeBase.IngestionReport first = ragService.ingest();
+        assertThat(first.skipped()).isFalse();
+        assertThat(segmentCount()).isEqualTo(first.segments()).isGreaterThan(0);
 
-        assertThat(mongoClient.getDatabase(DATABASE).getCollection(COLLECTION).countDocuments())
-                .isGreaterThan(0);
+        KnowledgeBase.IngestionReport second = ragService.ingest();
+        assertThat(second.skipped()).isTrue();
+        assertThat(segmentCount()).isEqualTo(first.segments());
+    }
+
+    @Test
+    void reingestsWithoutDuplicatesAfterAnInterruptedRun() throws Exception {
+        int segments = ragService.ingest().segments();
+        // simulate a crash before the completion record was written
+        mongoClient.getDatabase(DATABASE).getCollection("rag_ingestions").deleteMany(new org.bson.Document());
+
+        KnowledgeBase.IngestionReport rerun = ragService.ingest();
+        assertThat(rerun.skipped()).isFalse();
+        assertThat(segmentCount()).isEqualTo(segments);
     }
 
     @TestConfiguration(proxyBeanMethods = false)

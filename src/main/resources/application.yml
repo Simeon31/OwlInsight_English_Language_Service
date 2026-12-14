@@ -9,25 +9,64 @@ spring:
   mongodb:
     uri: ${MONGODB_URI}
     database: ${MONGODB_DATABASE:owlinsight}
+  data:
+    mongodb:
+      # Creates the @Indexed / @CompoundIndex indexes (analyses per user, suggestions per analysis, audit events)
+      auto-index-creation: true
 
 embedding-model:
-  model-name: qwen3-embedding:4b
+  model-name: ${EMBEDDING_MODEL_NAME:qwen3-embedding:4b}
+
+# Chat model that turns retrieved grammar excerpts into suggestions
+chat-model:
+  model-name: ${CHAT_MODEL_NAME:qwen3.5:latest}
+  temperature: ${CHAT_MODEL_TEMPERATURE:0.1}
+  timeout-seconds: ${CHAT_MODEL_TIMEOUT_SECONDS:180}
+  context-window: ${CHAT_MODEL_CONTEXT_WINDOW:16384}
+  log-requests: ${CHAT_MODEL_LOG_REQUESTS:false}
+
+# Analyses run in the background; the client polls GET /api/analyses/{id}
+analysis:
+  worker:
+    threads: ${ANALYSIS_WORKER_THREADS:2}
+    queue-capacity: ${ANALYSIS_QUEUE_CAPACITY:50}
 
 ocr:
   tesseract-command: ${TESSERACT_COMMAND:tesseract}
+
+# Where the models run: ollama (local) or bedrock (see application-aws.yml)
+ai:
+  provider: ${AI_PROVIDER:ollama}
 
 ollama:
   base-url: ${OLLAMA_BASE_URL:http://localhost:11434}
 
 rag:
   ingest-on-startup: ${RAG_INGEST_ON_STARTUP:false}
+  # Stop after ingesting: for running the ingestion as a one-off task
+  exit-after-ingestion: ${RAG_EXIT_AFTER_INGESTION:false}
+  # The grammar book (PDF): classpath:... or file:/path/to/book.pdf
+  reference-location: ${RAG_REFERENCE_LOCATION:classpath:docs/Cambridge_Grammar.pdf}
+  # Shown to users as the source of each suggestion's references
+  reference-source: ${RAG_REFERENCE_SOURCE:Cambridge Grammar}
+  # Where the OCR'd book text is cached (by PDF hash) so re-ingestion skips OCR
+  ocr-cache-dir: ${RAG_OCR_CACHE_DIR:.rag-cache}
+  retrieval:
+    # Atlas score = (1 + cosine) / 2. Calibrated on the ingested book: rule queries hit 0.82-0.90,
+    # unrelated pages score about 0.80 or less.
+    min-score: ${RAG_MIN_SCORE:0.81}
+    # Shorter segments are OCR fragments ("For example:") that match almost anything
+    min-excerpt-length: ${RAG_MIN_EXCERPT_LENGTH:120}
+    excerpts-per-topic: ${RAG_EXCERPTS_PER_TOPIC:2}
+    max-prompt-excerpts: ${RAG_MAX_PROMPT_EXCERPTS:10}
+    references-per-suggestion: ${RAG_REFERENCES_PER_SUGGESTION:2}
 
 mongodb:
   uri: ${MONGODB_URI}
   database: ${MONGODB_DATABASE:owlinsight}
   collection: ${MONGODB_COLLECTION:documents}
   vector-index: ${MONGODB_VECTOR_INDEX:vector_index}
-  # Create the Atlas vector search index on startup
+  #  Atlas vector search index on startup
   create-index: ${MONGODB_CREATE_INDEX:true}
   #  (qwen3-embedding:4b -> 2560).
   embedding-dimension: ${MONGODB_EMBEDDING_DIMENSION:2560}
