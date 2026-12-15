@@ -28,9 +28,6 @@ jobs:
           java-version: 21
           cache: maven
 
-      - name: Install Tesseract (reads the scanned grammar book)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
-
       # RagIngestionIntegrationTests is left out: it downloads a 4B model and embeds the whole book on the CPU.
       # Run it locally after changing the ingestion.
       - name: Test

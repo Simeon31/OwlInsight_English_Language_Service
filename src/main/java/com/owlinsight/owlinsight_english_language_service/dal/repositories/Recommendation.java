@@ -4,7 +4,6 @@ import com.owlinsight.owlinsight_english_language_service.dal.interfaces.Grammar
 import com.owlinsight.owlinsight_english_language_service.domain.enums.IssueType;
 import com.owlinsight.owlinsight_english_language_service.domain.enums.Severity;
 import com.owlinsight.owlinsight_english_language_service.domain.exceptions.GrammarReviewUnavailableException;
-import com.owlinsight.owlinsight_english_language_service.domain.models.GrammarReference;
 import com.owlinsight.owlinsight_english_language_service.domain.models.ProposedSuggestion;
 import com.owlinsight.owlinsight_english_language_service.infrastructure.llm.GrammarAssistant;
 import com.owlinsight.owlinsight_english_language_service.infrastructure.llm.GrammarReviewResult;
@@ -12,6 +11,7 @@ import com.owlinsight.owlinsight_english_language_service.infrastructure.llm.Gra
 import com.owlinsight.owlinsight_english_language_service.infrastructure.llm.GrammarTopics;
 import com.owlinsight.owlinsight_english_language_service.infrastructure.rag.GrammarBookRetriever;
 import com.owlinsight.owlinsight_english_language_service.infrastructure.rag.GrammarBookRetriever.Excerpt;
+import com.owlinsight.owlinsight_english_language_service.infrastructure.rag.ReferenceBook;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -44,20 +44,20 @@ public class Recommendation implements GrammarSuggestion {
 
     private final GrammarAssistant assistant;
     private final GrammarBookRetriever retriever;
-    private final String referenceSource;
+    private final ReferenceBook book;
     private final int excerptsPerTopic;
     private final int maxPromptExcerpts;
     private final int referencesPerSuggestion;
 
     public Recommendation(GrammarAssistant assistant,
                           GrammarBookRetriever retriever,
-                          @Value("${rag.reference-source:Cambridge Grammar}") String referenceSource,
+                          ReferenceBook book,
                           @Value("${rag.retrieval.excerpts-per-topic:2}") int excerptsPerTopic,
                           @Value("${rag.retrieval.max-prompt-excerpts:10}") int maxPromptExcerpts,
                           @Value("${rag.retrieval.references-per-suggestion:2}") int referencesPerSuggestion) {
         this.assistant = assistant;
         this.retriever = retriever;
-        this.referenceSource = referenceSource;
+        this.book = book;
         this.excerptsPerTopic = excerptsPerTopic;
         this.maxPromptExcerpts = maxPromptExcerpts;
         this.referencesPerSuggestion = referencesPerSuggestion;
@@ -139,7 +139,7 @@ public class Recommendation implements GrammarSuggestion {
                 finding.originalText(),
                 finding.suggestedText(),
                 finding.explanation(),
-                excerpts.stream().map(excerpt -> new GrammarReference(referenceSource, excerpt)).toList());
+                excerpts.stream().map(book::reference).toList());
     }
 
     private static boolean hasText(String value) {

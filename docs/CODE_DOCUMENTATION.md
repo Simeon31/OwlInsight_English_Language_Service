@@ -67,13 +67,13 @@ allows the infrastructure implementation to be replaced without changing
 
 ### 1. RAG ingestion pipeline
 
-The service can load `src/main/resources/docs/Cambridge_Grammar.pdf`, parse it,
+The service can load `src/main/resources/docs/College_ESL_Writers.pdf`, parse it,
 split it into overlapping text segments, generate embeddings, and store those
 embeddings in MongoDB:
 
 ```java
 Document document = FileSystemDocumentLoader.loadDocument(
-        Path.of("src/main/resources/docs/Cambridge_Grammar.pdf"),
+        Path.of("src/main/resources/docs/College_ESL_Writers.pdf"),
         new ApachePdfBoxDocumentParser());
 
 DocumentSplitter splitter = DocumentSplitters.recursive(350, 150);

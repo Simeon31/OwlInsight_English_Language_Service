@@ -69,3 +69,7 @@ node_modules/
 
 ### RAG OCR cache (extracted grammar book text) ###
 .rag-cache/
+
+### Private deployment plans (not for the public repository) ###
+docs/DEPLOYMENT_PLAN*.md
+docs/OwlInsight_Deployment_Readiness.pdf

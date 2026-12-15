@@ -13,10 +13,9 @@ import java.util.List;
 /**
  * Searches the ingested grammar book. All queries of one call are embedded in a single batch request.
  *
- * <p>The OCR'd book contains many very short segments ("For example:", "B: Thanks.") that score highly
+ * <p>A book contains many very short segments ("For example:", table cells) that score highly
  * against almost any query, so segments shorter than {@code rag.retrieval.min-excerpt-length} are skipped.
- * Calibrated on the Cambridge Grammar: rule-style queries ("subject-verb agreement") score 0.82-0.90 on the
- * right pages, unrelated matches about 0.80 or less, hence the default {@code min-score} of 0.81.
+ * The default {@code min-score} of 0.79 is calibrated on College ESL Writers; see application.yml.
  */
 @Component
 public class GrammarBookRetriever {
@@ -24,15 +23,18 @@ public class GrammarBookRetriever {
 
     private final EmbeddingModel embeddingModel;
     private final EmbeddingStore<TextSegment> store;
+    private final String source;
     private final double minScore;
     private final int minExcerptLength;
 
     public GrammarBookRetriever(EmbeddingModel embeddingModel,
                                 EmbeddingStore<TextSegment> store,
-                                @Value("${rag.retrieval.min-score:0.81}") double minScore,
+                                ReferenceBook book,
+                                @Value("${rag.retrieval.min-score:0.79}") double minScore,
                                 @Value("${rag.retrieval.min-excerpt-length:120}") int minExcerptLength) {
         this.embeddingModel = embeddingModel;
         this.store = store;
+        this.source = book.source();
         this.minScore = minScore;
         this.minExcerptLength = minExcerptLength;
     }
@@ -50,6 +52,9 @@ public class GrammarBookRetriever {
                                 .minScore(minScore)
                                 .build())
                         .matches().stream()
+                        // After a change of book the store holds the old one until it is ingested again;
+                        // its text must not be shown under the new book's name.
+                        .filter(match -> source.equals(match.embedded().metadata().getString("source")))
                         .map(match -> new Excerpt(match.embedded().text().strip(), match.score()))
                         .filter(excerpt -> excerpt.text().length() >= minExcerptLength)
                         .limit(maxResults)

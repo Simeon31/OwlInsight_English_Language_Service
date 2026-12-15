@@ -16,7 +16,8 @@ RUN apt-get update \
 WORKDIR /app
 COPY --from=build /workspace/target/*.jar app.jar
 RUN useradd --system --create-home appuser \
-    && chown appuser:appuser app.jar
+    && mkdir -p /app/.rag-cache \
+    && chown -R appuser:appuser /app
 
 USER appuser
 

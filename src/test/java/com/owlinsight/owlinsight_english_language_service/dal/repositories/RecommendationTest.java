@@ -11,6 +11,7 @@ import com.owlinsight.owlinsight_english_language_service.infrastructure.llm.Gra
 import com.owlinsight.owlinsight_english_language_service.infrastructure.llm.GrammarTopics;
 import com.owlinsight.owlinsight_english_language_service.infrastructure.rag.GrammarBookRetriever;
 import com.owlinsight.owlinsight_english_language_service.infrastructure.rag.GrammarBookRetriever.Excerpt;
+import com.owlinsight.owlinsight_english_language_service.infrastructure.rag.ReferenceBook;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
@@ -29,10 +30,13 @@ class RecommendationTest {
     private static final String PAST_SIMPLE = "go went gone ... irregular verbs table";
     private static final String AGREEMENT = "we/you/they were ... plural subjects take were";
 
+    private static final ReferenceBook BOOK =
+            new ReferenceBook("Grammar Book", "An Author", "https://book", "CC BY", "https://licence");
+
     private final GrammarAssistant assistant = mock(GrammarAssistant.class);
     private final GrammarBookRetriever retriever = mock(GrammarBookRetriever.class);
     private final Recommendation recommendation =
-            new Recommendation(assistant, retriever, "Cambridge Grammar", 2, 10, 2);
+            new Recommendation(assistant, retriever, BOOK, 2, 10, 2);
 
     private static Finding finding(String original, String suggested, IssueType type, String topic) {
         return new Finding(type, Severity.ERROR, original, suggested, "because", topic);
@@ -70,7 +74,8 @@ class RecommendationTest {
         assertThat(result.get(0).references()).extracting(GrammarReference::excerpt).containsExactly(PAST_SIMPLE);
         assertThat(result.get(1).references()).isEmpty();
         assertThat(result.get(2).references()).extracting(GrammarReference::excerpt).containsExactly(AGREEMENT);
-        assertThat(result.get(0).references()).extracting(GrammarReference::source).containsOnly("Cambridge Grammar");
+        assertThat(result.get(0).references()).containsExactly(new GrammarReference(
+                "Grammar Book", PAST_SIMPLE, "An Author", "https://book", "CC BY", "https://licence"));
     }
 
     @Test

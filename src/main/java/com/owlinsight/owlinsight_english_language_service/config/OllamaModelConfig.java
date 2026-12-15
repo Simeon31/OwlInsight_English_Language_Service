@@ -18,10 +18,12 @@ import java.time.Duration;
 public class OllamaModelConfig {
     @Bean
     public EmbeddingModel embeddingModel(@Value("${ollama.base-url}") String baseUrl,
-                                         @Value("${embedding-model.model-name}") String modelName) {
+                                         @Value("${embedding-model.model-name}") String modelName,
+                                         @Value("${embedding-model.timeout-seconds}") long timeoutSeconds) {
         return OllamaEmbeddingModel.builder()
                 .baseUrl(baseUrl)
                 .modelName(modelName)
+                .timeout(Duration.ofSeconds(timeoutSeconds))
                 .build();
     }
 

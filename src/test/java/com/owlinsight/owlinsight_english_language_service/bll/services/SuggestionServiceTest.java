@@ -73,7 +73,7 @@ class SuggestionServiceTest {
 
     private static ProposedSuggestion proposal(String original, String suggested) {
         return new ProposedSuggestion(IssueType.GRAMMAR, Severity.ERROR, original, suggested,
-                "Third person singular takes -es.", List.of(new GrammarReference("Cambridge Grammar", "excerpt")));
+                "Third person singular takes -es.", List.of(new GrammarReference("Grammar Book", "excerpt", "An Author", "https://book", "CC BY", "https://licence")));
     }
 
     @Test

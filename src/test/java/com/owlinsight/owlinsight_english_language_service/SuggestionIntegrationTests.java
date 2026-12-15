@@ -174,7 +174,7 @@ class SuggestionIntegrationTests {
         assertThat(reloaded.suggestions()).singleElement().satisfies(s -> {
             assertThat(s.getUserAction()).isEqualTo(UserAction.ACCEPTED);
             assertThat(s.getDecidedAt()).isNotNull();
-            assertThat(s.getReferences()).extracting(GrammarReference::source).containsExactly("Cambridge Grammar");
+            assertThat(s.getReferences()).extracting(GrammarReference::source).containsExactly("Grammar Book");
         });
     }
 
@@ -214,7 +214,7 @@ class SuggestionIntegrationTests {
         @Bean
         GrammarSuggestion grammarSuggestion() {
             return text -> List.of(new ProposedSuggestion(IssueType.GRAMMAR, Severity.ERROR, "was", "were",
-                    "A plural subject takes 'were'.", List.of(new GrammarReference("Cambridge Grammar", "excerpt"))));
+                    "A plural subject takes 'were'.", List.of(new GrammarReference("Grammar Book", "excerpt", "An Author", "https://book", "CC BY", "https://licence"))));
         }
     }
 }

@@ -35,7 +35,7 @@ public class PdfTextExtractor {
     }
 
     private String extractPages(PDDocument pdf, String sourceName) throws IOException {
-        PDFTextStripper textStripper = new PDFTextStripper();
+        PDFTextStripper textStripper = new HeadingAwareTextStripper();
         PDFRenderer renderer = new PDFRenderer(pdf);
         StringBuilder text = new StringBuilder();
         for (int page = 0; page < pdf.getNumberOfPages(); page++) {

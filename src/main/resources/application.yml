@@ -16,6 +16,8 @@ spring:
 
 embedding-model:
   model-name: ${EMBEDDING_MODEL_NAME:qwen3-embedding:4b}
+  # Ingestion embeds 32 segments per request; on a local CPU/GPU one request can take over a minute
+  timeout-seconds: ${EMBEDDING_MODEL_TIMEOUT_SECONDS:300}
 
 # Chat model that turns retrieved grammar excerpts into suggestions
 chat-model:
@@ -46,15 +48,21 @@ rag:
   # Stop after ingesting: for running the ingestion as a one-off task
   exit-after-ingestion: ${RAG_EXIT_AFTER_INGESTION:false}
   # The grammar book (PDF): classpath:... or file:/path/to/book.pdf
-  reference-location: ${RAG_REFERENCE_LOCATION:classpath:docs/Cambridge_Grammar.pdf}
-  # Shown to users as the source of each suggestion's references
-  reference-source: ${RAG_REFERENCE_SOURCE:Cambridge Grammar}
-  # Where the OCR'd book text is cached (by PDF hash) so re-ingestion skips OCR
+  reference-location: ${RAG_REFERENCE_LOCATION:classpath:docs/College_ESL_Writers.pdf}
+  # The credit shown to users with each excerpt; the book's licence requires it. Change it together with the book,
+  # then ingest again. CC BY-NC-SA allows non-commercial use only.
+  reference-source: "${RAG_REFERENCE_SOURCE:College ESL Writers: Applied Grammar and Composing Strategies for Success}"
+  reference-authors: "${RAG_REFERENCE_AUTHORS:Barbara Hall and Elizabeth Wallace}"
+  reference-url: "${RAG_REFERENCE_URL:https://oer.galileo.usg.edu/english-textbooks/14}"
+  reference-license: "${RAG_REFERENCE_LICENSE:CC BY-NC-SA 4.0}"
+  reference-license-url: "${RAG_REFERENCE_LICENSE_URL:https://creativecommons.org/licenses/by-nc-sa/4.0/}"
+  # Where the extracted book text is cached (by PDF hash)
   ocr-cache-dir: ${RAG_OCR_CACHE_DIR:.rag-cache}
   retrieval:
-    # Atlas score = (1 + cosine) / 2. Calibrated on the ingested book: rule queries hit 0.82-0.90,
-    # unrelated pages score about 0.80 or less.
-    min-score: ${RAG_MIN_SCORE:0.81}
+    # Atlas score = (1 + cosine) / 2. Calibrated for qwen3-embedding:4b on College ESL Writers (15 Dec 2026):
+    # grammar topics the book covers score 0.79-0.90; topics it lacks (conditionals, reported speech,
+    # passive) at most 0.787; unrelated queries at most 0.73. Recalibrate after changing the book or model.
+    min-score: ${RAG_MIN_SCORE:0.79}
     # Shorter segments are OCR fragments ("For example:") that match almost anything
     min-excerpt-length: ${RAG_MIN_EXCERPT_LENGTH:120}
     excerpts-per-topic: ${RAG_EXCERPTS_PER_TOPIC:2}

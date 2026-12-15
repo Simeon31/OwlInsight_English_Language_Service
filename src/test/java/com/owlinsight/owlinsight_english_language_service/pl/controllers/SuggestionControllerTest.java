@@ -50,7 +50,7 @@ class SuggestionControllerTest {
         Instant now = Instant.parse("2026-11-29T10:00:00Z");
         Suggestion suggestion = Suggestion.restore(SUGGESTION_ID, ANALYSIS_ID, IssueType.GRAMMAR, Severity.ERROR,
                 4, 6, "go", "goes", "Third person singular takes -es.",
-                List.of(new GrammarReference("Cambridge Grammar", "excerpt")), action, now,
+                List.of(new GrammarReference("Grammar Book", "excerpt", "An Author", "https://book", "CC BY", "https://licence")), action, now,
                 action == UserAction.PENDING ? null : now);
         return new AnalysisResult(analysis(AnalysisStatus.COMPLETED, null), List.of(suggestion));
     }
@@ -87,7 +87,7 @@ class SuggestionControllerTest {
                 .andExpect(jsonPath("$.correctedText").value(TEXT))
                 .andExpect(jsonPath("$.suggestions[0].suggestionId").value(SUGGESTION_ID.toString()))
                 .andExpect(jsonPath("$.suggestions[0].userAction").value("PENDING"))
-                .andExpect(jsonPath("$.suggestions[0].references[0].source").value("Cambridge Grammar"));
+                .andExpect(jsonPath("$.suggestions[0].references[0].source").value("Grammar Book"));
     }
 
     @Test

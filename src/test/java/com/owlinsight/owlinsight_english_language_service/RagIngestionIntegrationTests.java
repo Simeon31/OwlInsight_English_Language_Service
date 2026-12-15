@@ -6,6 +6,7 @@ import com.owlinsight.owlinsight_english_language_service.bll.services.RagServic
 import com.owlinsight.owlinsight_english_language_service.config.RagConfig;
 import com.owlinsight.owlinsight_english_language_service.infrastructure.rag.LangChainKnowledgeBase;
 import com.owlinsight.owlinsight_english_language_service.infrastructure.rag.PdfTextExtractor;
+import com.owlinsight.owlinsight_english_language_service.infrastructure.rag.ReferenceBook;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -102,7 +103,8 @@ class RagIngestionIntegrationTests {
     }
 
     @TestConfiguration(proxyBeanMethods = false)
-    @Import({RagConfig.class, LangChainKnowledgeBase.class, PdfTextExtractor.class, RagService.class})
+    @Import({RagConfig.class, LangChainKnowledgeBase.class, PdfTextExtractor.class,
+            ReferenceBook.class, RagService.class})
     static class TestApplication {
     }
 }

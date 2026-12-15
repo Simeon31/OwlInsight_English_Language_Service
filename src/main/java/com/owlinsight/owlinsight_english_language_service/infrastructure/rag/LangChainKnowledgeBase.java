@@ -43,13 +43,12 @@ import java.util.List;
  * </ul>
  * Records are kept per vector collection. A collection filled with vectors of another dimension is never
  * touched: switching the embedding model needs its own collection and index.
- * OCR of the scanned book is slow, so the extracted text is cached on disk by hash and reused on retries.
+ * The extracted text is cached on disk by hash and reused on retries, because OCR of a scanned book is slow.
+ * {@link GrammarBookCleaner} drops exercises and other noise before the text is split.
  */
 @Component
 public class LangChainKnowledgeBase implements KnowledgeBase {
     private static final Logger log = LoggerFactory.getLogger(LangChainKnowledgeBase.class);
-    /** Record ID used before records were kept per collection. */
-    private static final String LEGACY_RECORD_ID = "docs/Cambridge_Grammar.pdf";
     private static final String INGESTIONS_COLLECTION = "rag_ingestions";
     private static final int EMBEDDING_BATCH_SIZE = 32;
 
@@ -71,9 +70,9 @@ public class LangChainKnowledgeBase implements KnowledgeBase {
                                   MongoClient mongoClient,
                                   @Value("${mongodb.database:owlinsight}") String databaseName,
                                   @Value("${mongodb.collection:documents}") String collectionName,
-                                  @Value("${rag.reference-source:Cambridge Grammar}") String referenceSource,
+                                  ReferenceBook book,
                                   @Value("${rag.ocr-cache-dir:.rag-cache}") String ocrCacheDir,
-                                  @Value("${rag.reference-location:classpath:docs/Cambridge_Grammar.pdf}") Resource pdf,
+                                  @Value("${rag.reference-location}") Resource pdf,
                                   @Value("${embedding-model.model-name}") String embeddingModelName,
                                   @Value("${mongodb.embedding-dimension:2560}") int embeddingDimension) {
         this.embeddingModel = embeddingModel;
@@ -82,7 +81,7 @@ public class LangChainKnowledgeBase implements KnowledgeBase {
         this.mongoClient = mongoClient;
         this.databaseName = databaseName;
         this.collectionName = collectionName;
-        this.referenceSource = referenceSource;
+        this.referenceSource = book.source();
         this.ocrCacheDir = Path.of(ocrCacheDir);
         this.pdf = pdf;
         this.embeddingModelName = embeddingModelName;
@@ -99,11 +98,9 @@ public class LangChainKnowledgeBase implements KnowledgeBase {
         requireMatchingDimension(segmentsCollection);
         String recordId = collectionName + ":" + pdf.getFilename();
         org.bson.Document record = ingestions.find(new org.bson.Document("_id", recordId)).first();
-        if (record == null) {
-            record = ingestions.find(new org.bson.Document("_id", LEGACY_RECORD_ID)).first();
-        }
         long storedSegments = segmentsCollection.countDocuments();
         if (record != null && sha256.equals(record.getString("sha256"))
+                && referenceSource.equals(record.getString("source"))
                 && embeddingModelName.equals(record.get("embeddingModel", embeddingModelName))
                 && storedSegments == record.getInteger("segments", -1)) {
             return new IngestionReport(true, sha256, (int) storedSegments);
@@ -117,7 +114,7 @@ public class LangChainKnowledgeBase implements KnowledgeBase {
         }
         ingestions.deleteOne(new org.bson.Document("_id", recordId));
 
-        String text = extractTextCached(pdf, sha256);
+        String text = GrammarBookCleaner.clean(extractTextCached(pdf, sha256));
         DocumentSplitter splitter = DocumentSplitters.recursive(350, 150);
         List<TextSegment> segments = splitter.split(Document.from(text, Metadata.from("source", referenceSource)));
         log.info("Embedding {} segments of {}", segments.size(), referenceSource);
@@ -156,7 +153,7 @@ public class LangChainKnowledgeBase implements KnowledgeBase {
     private String extractTextCached(Resource pdf, String sha256) throws IOException {
         Path cached = ocrCacheDir.resolve(sha256 + ".txt");
         if (Files.isRegularFile(cached)) {
-            log.info("Using cached OCR text {}", cached.toAbsolutePath());
+            log.info("Using cached text {}", cached.toAbsolutePath());
             return Files.readString(cached, StandardCharsets.UTF_8);
         }
         log.info("Extracting text from {} (OCR for scanned pages, this can take a long time)", pdf.getFilename());
@@ -165,7 +162,7 @@ public class LangChainKnowledgeBase implements KnowledgeBase {
             Files.createDirectories(ocrCacheDir);
             Files.writeString(cached, text, StandardCharsets.UTF_8);
         } catch (IOException exception) {
-            log.warn("Could not cache OCR text at {}: {}", cached, exception.getMessage());
+            log.warn("Could not cache the text at {}: {}", cached, exception.getMessage());
         }
         return text;
     }

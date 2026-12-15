@@ -10,10 +10,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 class PdfTextExtractorTest {
 
     @Test
-    void extractsTextFromScannedGrammarPdf() throws Exception {
-        String text = new PdfTextExtractor("tesseract").extractText(
-                Path.of("src/main/resources/docs/Cambridge_Grammar.pdf"));
+    void readsTheGrammarBookWithoutOcrAndMarksItsHeadings() throws Exception {
+        String text = new PdfTextExtractor("tesseract-must-not-be-needed").extractText(
+                Path.of("src/main/resources/docs/College_ESL_Writers.pdf"));
 
-        assertThat(text).isNotBlank();
+        assertThat(text.lines())
+                .contains("# Definite and Indefinite Articles", "# Starting a Sentence with a Prepositional Phrase")
+                .anyMatch(line -> line.startsWith("The word the is a definite article."));
     }
 }
